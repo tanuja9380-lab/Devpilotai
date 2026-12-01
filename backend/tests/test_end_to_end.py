@@ -217,3 +217,23 @@ def ping(items=[]):
         },
     )
     assert rev_res.status_code == 503
+
+    # 7. Multi-agent orchestrator workflow (documentation works without AI key)
+    agent_res = await client.post(
+        "/api/v1/agents/run",
+        headers=auth_headers,
+        json={
+            "repository_id": repo.id,
+            "workflow_name": "documentation",
+            "goal": "Summarize repository architecture",
+        },
+    )
+    assert agent_res.status_code == 201, agent_res.text
+    agent_data = agent_res.json()
+    assert agent_data["workflow_name"] == "documentation"
+    assert isinstance(agent_data["step_traces"], list)
+    assert len(agent_data["step_traces"]) >= 1
+
+    list_agents_res = await client.get("/api/v1/agents/executions", headers=auth_headers)
+    assert list_agents_res.status_code == 200
+    assert any(e["id"] == agent_data["id"] for e in list_agents_res.json())
