@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     # Database & Caching
     database_url: str = "sqlite+aiosqlite:///./devpilot.db"
+    use_pgvector: bool = False
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
@@ -80,6 +81,18 @@ class Settings(BaseSettings):
     otel_service_name: str = "devpilot-ai-backend"
     otel_exporter_otlp_endpoint: str = ""
 
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql+asyncpg://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+        if url.startswith("postgresql+asyncpg://") and "sslmode=" in url:
+            url = url.replace("sslmode=", "ssl=")
+        return url
+
     @field_validator("secret_key")
     @classmethod
     def validate_secret_key(cls, value: str, info) -> str:
@@ -94,7 +107,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        if render_url and render_url not in origins:
+            origins.append(render_url)
+        return origins
 
     @property
     def is_github_oauth_configured(self) -> bool:

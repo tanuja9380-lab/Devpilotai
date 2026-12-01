@@ -1,13 +1,16 @@
 """DevPilot AI — FastAPI application entry point."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+import os
+from pathlib import Path
 import time
 import uuid
-from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1 import router as api_v1_router
@@ -72,6 +75,30 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     app.include_router(api_v1_router, prefix="/api/v1")
+
+    static_dir_env = os.getenv("STATIC_FRONTEND_DIR", "").strip()
+    static_dir = (
+        Path(static_dir_env)
+        if static_dir_env
+        else Path(__file__).resolve().parent.parent / "static"
+    )
+    index_file = static_dir / "index.html"
+    if index_file.is_file():
+        assets_dir = static_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+        static_root = static_dir.resolve()
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str):
+            if full_path.startswith("api/") or full_path == "api":
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+            candidate = (static_root / full_path).resolve()
+            if full_path and candidate.is_relative_to(static_root) and candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(index_file)
+
     return app
 
 

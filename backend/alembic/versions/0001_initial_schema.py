@@ -16,9 +16,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    from app.core.config import get_settings
+
     bind = op.get_bind()
-    is_postgres = bind.dialect.name == "postgresql"
-    if is_postgres:
+    use_pgvector = bind.dialect.name == "postgresql" and get_settings().use_pgvector
+    if use_pgvector:
         op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
     from app.database.base import Base
@@ -26,7 +28,7 @@ def upgrade() -> None:
 
     Base.metadata.create_all(bind=bind)
 
-    if is_postgres:
+    if use_pgvector:
         op.execute(
             "CREATE INDEX IF NOT EXISTS ix_code_embeddings_vector "
             "ON code_embeddings USING ivfflat (embedding vector_cosine_ops) WITH (lists = 50)"

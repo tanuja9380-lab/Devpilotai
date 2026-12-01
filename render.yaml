@@ -1,0 +1,30 @@
+databases:
+  - name: devpilot-db
+    plan: free
+    databaseName: devpilot
+    user: devpilot
+
+services:
+  - type: web
+    name: devpilot-ai
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/render.Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: devpilot-db
+          property: connectionString
+      - key: USE_PGVECTOR
+        value: "false"
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false

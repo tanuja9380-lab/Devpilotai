@@ -8,6 +8,7 @@ import numpy as np
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.exceptions import IntegrationNotConfiguredError
 from app.intelligence.llm_provider import get_llm_provider
 from app.models.agents import Conversation, Message
@@ -36,7 +37,7 @@ async def semantic_search(
             query_vec = emb.vectors[0]
             dialect_name = db.bind.dialect.name if db.bind else "sqlite"
 
-            if dialect_name == "postgresql":
+            if dialect_name == "postgresql" and get_settings().use_pgvector:
                 stmt = (
                     select(
                         CodeChunk,

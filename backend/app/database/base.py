@@ -42,16 +42,17 @@ class EmbeddingVector(TypeDecorator[list[float]]):
 
     def load_dialect_impl(self, dialect: Any) -> Any:
         if dialect.name == "postgresql":
-            from pgvector.sqlalchemy import Vector
+            from app.core.config import get_settings
 
-            return dialect.type_descriptor(Vector(self.dim))
+            if get_settings().use_pgvector:
+                from pgvector.sqlalchemy import Vector
+
+                return dialect.type_descriptor(Vector(self.dim))
         return dialect.type_descriptor(JSON())
 
     def process_bind_param(self, value: list[float] | None, dialect: Any) -> Any:
         if value is None:
             return None
-        if dialect.name == "postgresql":
-            return [float(x) for x in value]
         return [float(x) for x in value]
 
     def process_result_value(self, value: Any, dialect: Any) -> list[float] | None:

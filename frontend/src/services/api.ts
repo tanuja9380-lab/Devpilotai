@@ -1,7 +1,8 @@
 import { useAuthStore } from '@/stores'
 
-// API base — handled by Vite proxy in dev, nginx in Docker
-const BASE_URL = '/api/v1'
+// API base — handled by Vite proxy in dev, nginx/FastAPI in prod, or explicit VITE_API_URL
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const BASE_URL = `${API_ORIGIN}/api/v1`
 
 let refreshPromise: Promise<string | null> | null = null
 
